@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ApiEcommerce/ApiEcommerce.csproj" />
+  <Project Path="ConsoleAppDvT/ConsoleAppDvT.csproj" />
+</Solution>
