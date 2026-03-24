@@ -14,7 +14,8 @@ namespace ApiEcommerce.Models
         [Range(0,double.MaxValue)]
         [Column(TypeName = "decimal(18,2)")]
         public decimal Price { get; set; }
-        public string ImgeUrl { get; set; } = string.Empty;
+        public string? ImgeUrl { get; set; } 
+        public string? ImgeUrlLocal { get; set; }
         [Required]
         public string SKU { get; set; } = string.Empty;//PROD-001-BLK-M
         [Range(0,int.MaxValue)]

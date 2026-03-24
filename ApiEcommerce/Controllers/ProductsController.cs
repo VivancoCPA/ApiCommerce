@@ -1,16 +1,24 @@
-﻿using ApiEcommerce.Models;
+﻿using ApiEcommerce.Constans;
+using ApiEcommerce.Models;
 using ApiEcommerce.Models.DTO;
+using ApiEcommerce.Models.DTO.Responses;
 using ApiEcommerce.Repository;
 using ApiEcommerce.Repository.IRepository;
+using Asp.Versioning;
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace ApiEcommerce.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("api/v{version:apiVersion}/[controller]")]
     [ApiController]
+    [Authorize(Roles = Roles.Admin)]
+    //[ApiVersion("1.0")]
+    //[ApiVersion("2.0")]
+    [ApiVersionNeutral]
     public class ProductsController : ControllerBase
     {
         private readonly IProductRepository _productRepository;
@@ -27,6 +35,7 @@ namespace ApiEcommerce.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status200OK)]//solo documenta los posibles resultados del endpoint.
         public ActionResult<List<ProductDTO>> Get()
@@ -37,6 +46,7 @@ namespace ApiEcommerce.Controllers
         }
 
         [HttpGet("{productId:int}", Name = "GetProduct")]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status404NotFound)]//solo documenta los posibles resultados del endpoint.
@@ -53,7 +63,39 @@ namespace ApiEcommerce.Controllers
             return Ok(productDTO);
         }
 
+        [HttpGet("Paged", Name = "GetProductsInPage")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
+        [ProducesResponseType(StatusCodes.Status404NotFound)]//solo documenta los posibles resultados del endpoint.
+        [ProducesResponseType(StatusCodes.Status200OK)]//solo documenta los posibles resultados del endpoint.
+        public ActionResult<ProductDTO> GetProductsInPage([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 5)
+        {
+            if (pageNumber < 1 || pageSize < 1) {
+                return BadRequest("Los parametros de paginacion no son validos.");
+            }
+
+            var totalProducts = _productRepository.GetTotalProducts();
+            var totalPages = (int)Math.Ceiling((double)totalProducts / pageSize);
+            if (pageNumber > totalPages)
+            {
+                return NotFound("No hay mas paginas disponibles");
+            }
+            var products = _productRepository.GetProductsInPages(pageNumber, pageSize);
+            var productDTO = _mapper.Map<List<ProductDTO>>(products);
+            var paginationResponse = new PaginationResponse<ProductDTO>
+            {
+                TotalPages = totalPages,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                Items   = productDTO
+            };
+
+            return Ok(paginationResponse);
+        }
+
         [HttpGet("seachProductbyCategory/{categoryId:int}", Name = "GetProductCategory")]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status404NotFound)]//solo documenta los posibles resultados del endpoint.
@@ -71,6 +113,7 @@ namespace ApiEcommerce.Controllers
         }
 
         [HttpGet("seachProductbyNameDesc/{seachTerm}", Name = "SearchProducts")]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status404NotFound)]//solo documenta los posibles resultados del endpoint.
@@ -123,7 +166,7 @@ namespace ApiEcommerce.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status201Created)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]//solo documenta los posibles resultados d
-        public IActionResult Post([FromBody] CreateProductDTO createProductDTO)
+        public IActionResult Post([FromForm] CreateProductDTO createProductDTO)
         {
             if (createProductDTO is null)
             {
@@ -142,6 +185,15 @@ namespace ApiEcommerce.Controllers
             }
 
             var product = _mapper.Map<Product>(createProductDTO);
+            //agregando imagen
+            if (createProductDTO.Image is not null)
+            {
+                UploadProductImage(createProductDTO, product);
+            }
+            else
+            {
+                product.ImgeUrl = "https://placehold.co/600x400";
+            }
             if (!_productRepository.CreateProduct(product))
             {
                 ModelState.AddModelError("CustomError", $"Algo salio mal al guardar el registro {product.Name}");
@@ -152,13 +204,34 @@ namespace ApiEcommerce.Controllers
             return CreatedAtRoute("GetProduct", new { productId = product.ProductId }, prodDTO);
         }
 
+        private void UploadProductImage(dynamic productDTO, Product product)
+        {
+            string fileName = product.ProductId + Guid.NewGuid().ToString() + Path.GetExtension(productDTO.Image.FileName);
+            var imageFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "ProductsImages");
+            if (!Directory.Exists(imageFolder))
+            {
+                Directory.CreateDirectory(imageFolder);
+            }
+            var filePath = Path.Combine(imageFolder, fileName);
+            FileInfo file = new FileInfo(filePath);
+            if (file.Exists)
+            {
+                file.Delete();
+            }
+            using var fileStream = new FileStream(filePath, FileMode.Create);
+            productDTO.Image.CopyTo(fileStream);
+            var baseUrl = $"{HttpContext.Request.Scheme}://{HttpContext.Request.Host.Value}{HttpContext.Request.PathBase.Value}";
+            product.ImgeUrl = $"{baseUrl}/ProductsImages/{fileName}";
+            product.ImgeUrlLocal = filePath;
+        }
+
         [HttpPut("{productId:int}", Name ="UpdateProduct")]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status204NoContent)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]//solo documenta los posibles resultados d
-        public IActionResult Put( int productId, [FromBody] UpdateProductDTO updateProductDTO)
+        public IActionResult Put( int productId, [FromForm] UpdateProductDTO updateProductDTO)
         {
             if (updateProductDTO is null)
             {
@@ -178,6 +251,17 @@ namespace ApiEcommerce.Controllers
 
             var product = _mapper.Map<Product>(updateProductDTO);
             product.ProductId =  productId;
+
+            //agregando imagen
+            if (updateProductDTO.Image is not null)
+            {
+                UploadProductImage(updateProductDTO, product);
+            }
+            else
+            {
+                product.ImgeUrl = "https://placehold.co/600x400";
+            }
+
             if (!_productRepository.UpdateProduct(product))
             {
                 ModelState.AddModelError("CustomError", $"Algo salio mal al actualizar el registro {product.Name}");

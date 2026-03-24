@@ -6,7 +6,8 @@ namespace ApiEcommerce.Models.DTO
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public decimal Price { get; set; }
-        public string ImgeUrl { get; set; } = string.Empty;
+        public string? ImgeUrl { get; set; } 
+        public IFormFile? Image { get; set; }
         public string SKU { get; set; } = string.Empty;//PROD-001-BLK-M
         public int Stock { get; set; }
         public DateTime? UpdateDate { get; set; } = null;

@@ -88,6 +88,17 @@ namespace ApiEcommerce.Repository
                 .OrderBy(p => p.Name).ToList();
         }
 
+        public ICollection<Product> GetProductsInPages(int pageNumber, int pageSize)
+        {
+            return _db.Products.OrderBy(p=> p.ProductId)
+                .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
+        }
+
+        public int GetTotalProducts()
+        {
+            return _db.Products.Count();
+        }
+
         public bool ProductExists(int id)
         {
             if (id <= 0)

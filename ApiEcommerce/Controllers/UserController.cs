@@ -1,15 +1,22 @@
-﻿using ApiEcommerce.Models;
+﻿using ApiEcommerce.Constans;
+using ApiEcommerce.Models;
 using ApiEcommerce.Models.DTO;
 using ApiEcommerce.Repository;
 using ApiEcommerce.Repository.IRepository;
+using Asp.Versioning;
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiEcommerce.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("api/v{version:apiVersion}/[controller]")]
     [ApiController]
+    [Authorize(Roles = Roles.Admin)]
+    [ApiVersionNeutral]
+    //[EnableCors(PolicyNames.AllowSpecificOrigin)]
     public class UserController : ControllerBase
     {
         private readonly IUserRepository _userRepository;
@@ -30,12 +37,12 @@ namespace ApiEcommerce.Controllers
             return Ok(usersDTO);
         }
 
-        [HttpGet("{userId:int}", Name = "GetUser")]
+        [HttpGet("{userId}", Name = "GetUser")]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status404NotFound)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status200OK)]//solo documenta los posibles resultados del endpoint.
-        public ActionResult<ProductDTO> Get(int userId)
+        public ActionResult<UserDTO> Get(string userId)
         {
             var user = _userRepository.GetUser(userId);
             if (user is null)
@@ -48,6 +55,7 @@ namespace ApiEcommerce.Controllers
         }
 
         [HttpPost(Name ="RegisterUser")]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]//solo documenta los posibles resultados del endpoint.
@@ -63,7 +71,7 @@ namespace ApiEcommerce.Controllers
             {
                 return BadRequest("Username es requerido");
             }
-            if (!_userRepository.IsUniqueUSer(createUserDTO.Username))
+            if (!_userRepository.IsUniqueUser(createUserDTO.Username))
             {
                 ModelState.AddModelError("CustomError", "Usuario ya existe");
                 return BadRequest(ModelState);
@@ -79,6 +87,7 @@ namespace ApiEcommerce.Controllers
         }
 
         [HttpPost("Login", Name = "LoginUser")]
+        [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status200OK)]

@@ -1,14 +1,19 @@
-﻿using ApiEcommerce.Data;
+﻿using ApiEcommerce.Constans;
+using ApiEcommerce.Data;
 using ApiEcommerce.Models;
 using ApiEcommerce.Models.DTO;
 using ApiEcommerce.Repository.IRepository;
+using Asp.Versioning;
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ApiEcommerce.Controllers
+namespace ApiEcommerce.Controllers.V2
 {
-    [Route("api/[controller]")]
+    [Route("api/v{version:apiVersion}/[controller]")]
+    [ApiVersion("2.0")]
     [ApiController]
+    [Authorize(Roles ="Admin")]
     public class CategoriesController : ControllerBase
     {
         private readonly ICategoryRepository _categoryRepository;
@@ -21,18 +26,18 @@ namespace ApiEcommerce.Controllers
             _mapper = mapper;
         }
 
-        // GET: api/<CategoriesController>
         [HttpGet]
+        [AllowAnonymous]
+        //[ResponseCache(Duration =10)]
+        [ResponseCache(CacheProfileName = CacheProfiles.Default10)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status200OK)]//solo documenta los posibles resultados del endpoint.
-        public ActionResult<List<CategoryDTO>> Categories()
+        //[MapToApiVersion("2.0")]
+        public ActionResult<List<CategoryDTO>> CategoriesOrderById()
         {
-            var categories = _categoryRepository.GetCategories();
-            //var categoriesDTO =  new List<CategoryDTO>();
-            //foreach (var category in categories)
-            //{
-            //    categoriesDTO.Add(_mapper.Map<CategoryDTO>(category));
-            //}
+
+            var categories = _categoryRepository.GetCategories().OrderBy(cat=> cat.Id);
+       
             var categoriesDTO = _mapper.Map<List<CategoryDTO>>(categories);
 
             return Ok(categoriesDTO);
@@ -40,12 +45,16 @@ namespace ApiEcommerce.Controllers
 
         // GET api/<CategoriesController>/5
         [HttpGet("{id}", Name ="GetCategory")]
+        [AllowAnonymous]
+        //[ResponseCache(Duration = 10)]
+        [ResponseCache(CacheProfileName = CacheProfiles.Default20)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status400BadRequest)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status404NotFound)]//solo documenta los posibles resultados del endpoint.
         [ProducesResponseType(StatusCodes.Status200OK)]//solo documenta los posibles resultados del endpoint.
         public ActionResult<CategoryDTO> Get(int id)
         {
+            
             var category =  _categoryRepository.GetCategory(id);
             if (category is null)
             { 
